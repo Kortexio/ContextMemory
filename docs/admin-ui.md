@@ -17,9 +17,15 @@ The Admin console (`ContextMemory.Admin.Web`, default **http://localhost:5200**)
 | | |
 |---|---|
 | **Who uses it** | Operators configuring tenants (LLM, memory, agentic, MCP, keys) |
-| **Auth** | **Master Key** (`ContextMemory:MasterKey`) for admin APIs — not the app `cm_live_…` key |
-| **Where settings live** | Browser local storage (overrides host defaults from `Admin__*` / Compose env) |
+| **Auth** | **Master Key** (`ContextMemory:MasterKey`) for admin APIs — not the app `cm_live_…` key. Optional OIDC (below) keeps that key on the server. |
+| **Where settings live** | Browser local storage (overrides host defaults from `Admin__*` / Compose env). With OIDC on, the master key is not stored in the browser. |
 | **Image** | `ghcr.io/kortexio/contextmemory-admin` |
+
+### Optional SSO
+
+Leave `Admin__OidcAuthority` empty and the console keeps asking for the master key. That is the single-node self-host path.
+
+To turn OIDC on, set `Admin__OidcAuthority`, `Admin__OidcClientId`, `Admin__OidcClientSecret`, `Admin__DefaultMasterKey`, and at least one of `Admin__OidcAllowedSubjects` or `Admin__OidcAllowedGroups` (comma-separated). The Admin server signs the user in and calls the API with `Admin__DefaultMasterKey`. The `/admin` API does not grow a second token type: scripts still send the master key themselves. An empty allowlist refuses to start, so an arbitrary IdP account cannot become an operator.
 
 ### Navigation map
 

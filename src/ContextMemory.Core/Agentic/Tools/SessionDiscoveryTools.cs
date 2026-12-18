@@ -16,6 +16,43 @@ public static class SessionDiscoveryTools
     public const string SessionLogSearch = "session_log_search";
     public const string DelegateTask = "delegate_task";
     public const string TodoWrite = "todo_write";
+    public const string WikiWrite = "wiki_write";
+    public const string AskUser = "ask_user";
+
+    public static OllamaTool? BuildWikiWrite(AppRuntimeConfig runtimeConfig)
+    {
+        if (!runtimeConfig.GlobalWikiEnabled)
+            return null;
+
+        return new OllamaTool("function", new OllamaFunction(
+            WikiWrite,
+            "Save a short note the user asked you to remember. documentId must start with memory: or be omitted. The first write in a session asks the user to confirm.",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    title = new { type = "string", description = "Short title" },
+                    content = new { type = "string", description = "Note body" },
+                    documentId = new { type = "string", description = "Optional id. Must start with memory:." }
+                },
+                required = new[] { "title", "content" }
+            }));
+    }
+
+    public static OllamaTool BuildAskUser() =>
+        new("function", new OllamaFunction(
+            AskUser,
+            "Ask the user a question and wait for their next message before continuing. Do not use this to confirm a tool.",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    question = new { type = "string", description = "The question to show the user" }
+                },
+                required = new[] { "question" }
+            }));
 
     public static List<OllamaTool> BuildTools(AppRuntimeConfig runtimeConfig)
     {
@@ -182,7 +219,8 @@ public static class SessionDiscoveryTools
                         }
                     },
                     required = new[] { "todos" }
-                }))
+                })),
+            BuildAskUser()
         ];
     }
 

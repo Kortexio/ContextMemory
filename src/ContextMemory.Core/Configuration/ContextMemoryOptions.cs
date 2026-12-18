@@ -58,6 +58,12 @@ public class ContextMemoryOptions
     public int ActiveUserWindowMinutes { get; set; } = 15;
     public List<string> AdminCorsOrigins { get; set; } = [];
     public string PersistenceProvider { get; set; } = "File";
+
+    /// <summary>
+    /// <c>Memory</c> (default) keeps RPM/TPM in-process.
+    /// <c>Postgres</c> shares the budget across API replicas and requires <see cref="PersistenceProvider"/> = Postgres.
+    /// </summary>
+    public string RateLimitStore { get; set; } = "Memory";
     public string DefaultLlmModel { get; set; } = "qwen3.5:9b";
 
     /// <summary>
@@ -71,6 +77,17 @@ public class ContextMemoryOptions
     /// When set, stdio MCP servers are executed in the sidecar instead of the API process.
     /// </summary>
     public string McpRuntimeUrl { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Bearer token the API sends to <see cref="McpRuntimeUrl"/>. Required when that URL is set.
+    /// </summary>
+    public string McpRuntimeToken { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Bearer token the API sends to the self-hosted sandbox (<c>POST /execute</c> and <c>POST /browser</c>).
+    /// Required for any non-mock sandbox endpoint.
+    /// </summary>
+    public string SandboxRuntimeToken { get; set; } = string.Empty;
     public Dictionary<string, AppOptionsEntry> Apps { get; set; } = new();
     public WebSearchOptions WebSearch { get; set; } = new();
 }

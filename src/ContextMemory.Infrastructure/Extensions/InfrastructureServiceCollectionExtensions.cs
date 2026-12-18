@@ -7,6 +7,7 @@ using ContextMemory.Infrastructure.Agentic.Mcp;
 using ContextMemory.Infrastructure.Observability;
 using ContextMemory.Infrastructure.Persistence.Postgres;
 using ContextMemory.Infrastructure.Profile;
+using ContextMemory.Core.RateLimiting;
 using ContextMemory.Infrastructure.RateLimiting;
 using ContextMemory.Infrastructure.Session;
 using ContextMemory.Infrastructure.Wiki;
@@ -69,10 +70,17 @@ public static class InfrastructureServiceCollectionExtensions
         return services;
     }
 
-    public static IServiceCollection AddContextMemoryInfrastructure(this IServiceCollection services)
+    public static IServiceCollection AddContextMemoryInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration)
     {
         services.AddSingleton<ITelemetryCollector, TelemetryCollector>();
-        services.AddSingleton<IRateLimitService, RateLimitService>();
+        var rateLimitStore = configuration.GetSection(ContextMemoryOptions.SectionName)["RateLimitStore"];
+        var persistence = configuration.GetSection(ContextMemoryOptions.SectionName)["PersistenceProvider"];
+        if (RateLimitStoreSelection.UsePostgres(rateLimitStore, persistence))
+            services.AddSingleton<IRateLimitService, PostgresRateLimitService>();
+        else
+            services.AddSingleton<IRateLimitService, RateLimitService>();
         services.AddSingleton<IPlatformDefaultsStore, FilePlatformDefaultsStore>();
 
         services.AddHttpClient<AcaDynamicSessionsClient>(client => client.Timeout = TimeSpan.FromMinutes(5));

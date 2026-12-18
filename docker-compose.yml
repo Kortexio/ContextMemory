@@ -19,6 +19,7 @@ services:
       PORT: "8080"
       MCP_SESSION_IDLE_MS: "300000"
       MCP_DEFAULT_TIMEOUT_MS: "120000"
+      MCP_RUNTIME_TOKEN: ${MCP_RUNTIME_TOKEN}
     volumes:
       - mcp_packages:/opt/mcps
       # Optional scaffold: Azure Log Analytics MCP (stdio)
@@ -43,6 +44,7 @@ services:
       SANDBOX_TIMEOUT_MS: "60000"
       SANDBOX_MAX_OUTPUT_CHARS: "32000"
       SANDBOX_ALLOW_EGRESS: "true"
+      SANDBOX_RUNTIME_TOKEN: ${SANDBOX_RUNTIME_TOKEN}
       # Lab bootstrap only — prefer Admin MCP credentials Env (azure-monitor / github).
       # AZURE_TENANT_ID: ""
       # AZURE_CLIENT_ID: ""
@@ -70,6 +72,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
       ContextMemory__PersistenceProvider: ${PERSISTENCE_PROVIDER:-File}
+      ContextMemory__RateLimitStore: ${RATE_LIMIT_STORE:-Memory}
       ContextMemory__DataPath: /app/data
       ContextMemory__LlmEndpoint: ${LLM_ENDPOINT:-}
       ContextMemory__OllamaEndpoint: ${OLLAMA_ENDPOINT:-http://host.docker.internal:11434}
@@ -78,6 +81,8 @@ services:
       ContextMemory__DefaultLlmModel: ${DEFAULT_LLM_MODEL:-qwen3.5:9b}
       ContextMemory__MasterKey: ${MASTER_KEY:-cm_master_dev_key_change_me}
       ContextMemory__McpRuntimeUrl: http://mcp-runtime:8080
+      ContextMemory__McpRuntimeToken: ${MCP_RUNTIME_TOKEN}
+      ContextMemory__SandboxRuntimeToken: ${SANDBOX_RUNTIME_TOKEN}
       ContextMemory__AdminCorsOrigins__0: ${ADMIN_PUBLIC_URL:-http://localhost:5200}
       ContextMemory__Apps__demo-dev__ApiKey: ${DEMO_APP_API_KEY:-cm_live_dev_key_change_me}
       ContextMemory__Apps__demo-dev__SystemPrompt: You are a helpful, clear, and precise assistant.

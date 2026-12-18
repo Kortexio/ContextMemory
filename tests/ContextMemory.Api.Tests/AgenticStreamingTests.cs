@@ -225,4 +225,60 @@ public sealed class AgenticStreamingIntegrationTests : IClassFixture<AgenticStub
         Assert.Contains("shell_execute", raw, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("agentic-ok", raw, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public async Task V1Stream_EmitsToolProgressBeforeFinalAnswer()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var configStore = scope.ServiceProvider.GetRequiredService<IAppConfigStore>();
+
+        await configStore.UpdateAsync(
+            "demo-app",
+            new AppConfigPatchRequest
+            {
+                Agentic = new AgenticConfig
+                {
+                    Enabled = true,
+                    Tools = new AgenticToolsConfig
+                    {
+                        Execution =
+                        [
+                            new ExecutionToolConfig
+                            {
+                                Type = "aca-session",
+                                Runtime = "shell",
+                                PoolEndpoint = "mock://local"
+                            }
+                        ]
+                    },
+                    Guardrails = new AgenticGuardrailsConfig { MaxIterations = 5 }
+                }
+            });
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/v1/chat/completions");
+        request.Headers.Add("X-App-Id", "demo-app");
+        request.Headers.Add("X-User-Id", "stream-v1-user");
+        request.Headers.Add("X-Session-Id", Guid.NewGuid().ToString("N"));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "test-api-key");
+        request.Content = JsonContent.Create(new
+        {
+            model = "llama3.2",
+            stream = true,
+            messages = new[] { new { role = "user", content = "Executa echo agentic-ok no shell" } }
+        });
+
+        var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var raw = await response.Content.ReadAsStringAsync();
+        var lines = raw.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        var progressAt = Array.FindIndex(lines, line =>
+            line.Contains("\"phase\":\"ToolStarted\"", StringComparison.Ordinal)
+            && line.Contains("\"tool_name\":\"shell_execute\"", StringComparison.Ordinal));
+        var answerAt = Array.FindIndex(lines, line =>
+            line.Contains("\"content\"", StringComparison.Ordinal));
+
+        Assert.True(progressAt >= 0, raw);
+        Assert.True(answerAt > progressAt, raw);
+    }
 }

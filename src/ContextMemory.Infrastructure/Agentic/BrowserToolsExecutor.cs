@@ -1,9 +1,12 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ContextMemory.Core.Agentic;
+using ContextMemory.Core.Configuration;
 using ContextMemory.Core.Contracts;
 using ContextMemory.Core.Models;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace ContextMemory.Infrastructure.Agentic;
 
@@ -11,15 +14,18 @@ public sealed class BrowserToolsExecutor : ISessionScopedToolExecutor, IToolDesc
 {
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ISessionArtifactStore _artifacts;
+    private readonly ContextMemoryOptions _options;
     private readonly ILogger<BrowserToolsExecutor> _logger;
 
     public BrowserToolsExecutor(
         IHttpClientFactory httpClientFactory,
         ISessionArtifactStore artifacts,
+        IOptions<ContextMemoryOptions> options,
         ILogger<BrowserToolsExecutor> logger)
     {
         _httpClientFactory = httpClientFactory;
         _artifacts = artifacts;
+        _options = options.Value;
         _logger = logger;
     }
 
@@ -126,10 +132,27 @@ public sealed class BrowserToolsExecutor : ISessionScopedToolExecutor, IToolDesc
 
         try
         {
+            if (endpoint.StartsWith("mock://", StringComparison.OrdinalIgnoreCase))
+            {
+                return new ToolExecutionResult { Output = "mock browser", ExitCode = 0 };
+            }
+
+            if (string.IsNullOrWhiteSpace(_options.SandboxRuntimeToken))
+            {
+                return new ToolExecutionResult
+                {
+                    Output = "Sandbox runtime token is not configured.",
+                    ExitCode = 1
+                };
+            }
+
             var url = endpoint.TrimEnd('/') + "/browser";
-            using var response = await client
-                .PostAsJsonAsync(url, payload, cts.Token)
-                .ConfigureAwait(false);
+            using var request = new HttpRequestMessage(HttpMethod.Post, url)
+            {
+                Content = JsonContent.Create(payload)
+            };
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.SandboxRuntimeToken);
+            using var response = await client.SendAsync(request, cts.Token).ConfigureAwait(false);
             var body = await response.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {

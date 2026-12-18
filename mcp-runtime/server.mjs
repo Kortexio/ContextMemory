@@ -7,6 +7,7 @@ import http from "node:http";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { createHash } from "node:crypto";
+import { authorize, childEnv } from "./runtime-guard.mjs";
 
 const PORT = Number(process.env.PORT || 8080);
 const IDLE_MS = Number(process.env.MCP_SESSION_IDLE_MS || 5 * 60 * 1000);
@@ -30,7 +31,7 @@ class Session {
     this.ready = null;
     this.child = spawn(spec.command, spec.args || [], {
       cwd: spec.cwd || process.cwd(),
-      env: { ...process.env, ...(spec.env || {}) },
+      env: childEnv(spec.env),
       stdio: ["pipe", "pipe", "pipe"],
       windowsHide: true,
     });
@@ -261,6 +262,12 @@ const server = http.createServer(async (req, res) => {
         node: process.version,
         platforms: ["stdio"],
       });
+    }
+
+    if (req.method === "POST" && (url.pathname === "/v1/stdio/tools/list" || url.pathname === "/v1/stdio/tools/call")) {
+      if (!authorize(req, process.env.MCP_RUNTIME_TOKEN)) {
+        return sendJson(res, 401, { error: "Unauthorized" });
+      }
     }
 
     if (req.method === "POST" && url.pathname === "/v1/stdio/tools/list") {

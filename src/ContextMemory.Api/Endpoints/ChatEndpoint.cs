@@ -168,7 +168,9 @@ public static class ChatEndpoint
 
         httpContext.Response.Headers["X-Context-Memory-Agentic"] = "true";
 
-        if (agenticResult.AwaitingConfirmation)
+        if (agenticResult.AwaitingInput)
+            httpContext.Response.Headers["X-Context-Memory-Agentic-Awaiting-Input"] = "true";
+        else if (agenticResult.AwaitingConfirmation)
             httpContext.Response.Headers["X-Context-Memory-Agentic-Awaiting-Confirmation"] = "true";
 
         if (agenticResult.TimedOut)

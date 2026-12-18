@@ -31,6 +31,8 @@ services:
       ContextMemory__DefaultLlmModel: ${DEFAULT_LLM_MODEL:-qwen3.5:9b}
       ContextMemory__MasterKey: ${MASTER_KEY:-cm_master_local_dev_change_me}
       ContextMemory__McpRuntimeUrl: http://mcp-runtime:8080
+      ContextMemory__McpRuntimeToken: ${MCP_RUNTIME_TOKEN}
+      ContextMemory__SandboxRuntimeToken: ${SANDBOX_RUNTIME_TOKEN}
       ContextMemory__AdminCorsOrigins__0: ${ADMIN_CORS_ORIGIN:-http://localhost:5200}
     volumes:
       - gateway_data:/app/data

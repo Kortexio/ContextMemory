@@ -48,6 +48,15 @@ public sealed class McpStdioClient : IAsyncDisposable
     private bool UseRemoteRuntime =>
         !string.IsNullOrWhiteSpace(_options.McpRuntimeUrl);
 
+    private void EnsureRemoteToken()
+    {
+        if (string.IsNullOrWhiteSpace(_options.McpRuntimeToken))
+        {
+            throw new InvalidOperationException(
+                "ContextMemory:McpRuntimeToken is required when McpRuntimeUrl is set.");
+        }
+    }
+
     public async Task<IReadOnlyList<McpToolDefinition>> ListToolsAsync(
         string appId,
         IntegrationToolConfig server,
@@ -57,7 +66,10 @@ public sealed class McpStdioClient : IAsyncDisposable
             return GetMockTools(server);
 
         if (UseRemoteRuntime)
+        {
+            EnsureRemoteToken();
             return await ListToolsRemoteAsync(appId, server, cancellationToken).ConfigureAwait(false);
+        }
 
         var session = await GetOrCreateSessionAsync(appId, server, cancellationToken).ConfigureAwait(false);
         var response = await session.SendRequestAsync("tools/list", new { }, cancellationToken).ConfigureAwait(false);
@@ -104,8 +116,11 @@ public sealed class McpStdioClient : IAsyncDisposable
         }
 
         if (UseRemoteRuntime)
+        {
+            EnsureRemoteToken();
             return await CallToolRemoteAsync(appId, server, toolName, argumentsJson, cancellationToken)
                 .ConfigureAwait(false);
+        }
 
         var session = await GetOrCreateSessionAsync(appId, server, cancellationToken).ConfigureAwait(false);
 
@@ -217,7 +232,8 @@ public sealed class McpStdioClient : IAsyncDisposable
         IntegrationToolConfig server,
         CancellationToken cancellationToken)
     {
-        var env = await ResolveEnvAsync(appId, server, cancellationToken).ConfigureAwait(false);
+        var env = ChildProcessEnvironment.SanitizeRequested(
+            await ResolveEnvAsync(appId, server, cancellationToken).ConfigureAwait(false));
         var (command, args, cwd) = McpStdioPathNormalizer.NormalizeForLinuxContainer(
             server.Command ?? string.Empty,
             server.Args,
@@ -240,9 +256,14 @@ public sealed class McpStdioClient : IAsyncDisposable
     {
         var client = _httpClientFactory.CreateClient("McpRuntime");
         var baseUrl = _options.McpRuntimeUrl.TrimEnd('/');
-        return await client
-            .PostAsJsonAsync($"{baseUrl}{path}", payload, JsonOptions, cancellationToken)
-            .ConfigureAwait(false);
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}{path}")
+        {
+            Content = JsonContent.Create(payload, options: JsonOptions)
+        };
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
+            "Bearer",
+            _options.McpRuntimeToken);
+        return await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
     public async ValueTask DisposeAsync()
@@ -305,7 +326,8 @@ public sealed class McpStdioClient : IAsyncDisposable
         if (string.IsNullOrWhiteSpace(server.Command))
             throw new InvalidOperationException($"MCP stdio server '{server.Name}' has no command.");
 
-        var env = await ResolveEnvAsync(appId, server, cancellationToken).ConfigureAwait(false);
+        var env = ChildProcessEnvironment.ForChild(
+            await ResolveEnvAsync(appId, server, cancellationToken).ConfigureAwait(false));
         var psi = new ProcessStartInfo
         {
             FileName = server.Command,
@@ -322,6 +344,7 @@ public sealed class McpStdioClient : IAsyncDisposable
         foreach (var arg in server.Args)
             psi.ArgumentList.Add(arg);
 
+        psi.Environment.Clear();
         foreach (var (key, value) in env)
             psi.Environment[key] = value;
 

@@ -6,6 +6,8 @@ public static class AgenticPendingKinds
 {
     public const string Destructive = "destructive";
     public const string MaxIterations = "max-iterations";
+    public const string WikiWrite = "wiki-write";
+    public const string AskUser = "ask-user";
 }
 
 public sealed class AgenticPendingState
@@ -21,4 +23,20 @@ public sealed class AgenticPendingState
     public List<AgentExecutionStep> Steps { get; init; } = [];
     public List<OllamaMessage> Messages { get; init; } = [];
     public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
+
+    public AgenticPendingState WithArguments(string arguments) =>
+        new()
+        {
+            PendingId = PendingId,
+            ToolName = ToolName,
+            Arguments = arguments,
+            MatchedKeyword = MatchedKeyword,
+            Iteration = Iteration,
+            Kind = Kind,
+            DefaultLanguage = DefaultLanguage,
+            PartialAnswer = PartialAnswer,
+            Steps = Steps,
+            Messages = Messages,
+            CreatedAt = CreatedAt
+        };
 }

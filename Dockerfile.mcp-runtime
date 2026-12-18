@@ -18,6 +18,7 @@ RUN npm init -y >/dev/null \
 WORKDIR /app
 COPY mcp-runtime/package.json ./
 COPY mcp-runtime/server.mjs ./
+COPY mcp-runtime/runtime-guard.mjs ./
 COPY mcp-runtime/docker-entrypoint.sh ./docker-entrypoint.sh
 RUN chmod +x /app/docker-entrypoint.sh \
   && chown -R mcpuser:mcpuser /opt/mcps /opt/mcps-builtin /app

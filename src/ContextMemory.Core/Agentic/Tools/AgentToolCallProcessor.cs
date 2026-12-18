@@ -127,6 +127,15 @@ public sealed class AgentToolCallProcessor : IAgentToolCallProcessor
             return new AgentToolCallOutcome { Result = denied };
         }
 
+        if (!skipConfirmation)
+        {
+            var pause = await TryPauseForHumanToolAsync(
+                toolCall, appId, userId, sessionId, runtimeConfig, iteration, steps, messages, report, cancellationToken)
+                .ConfigureAwait(false);
+            if (pause is not null)
+                return pause;
+        }
+
         if (execDecision == ExecutionPolicyDecision.RequireConfirm && !skipConfirmation)
         {
             var matched = ExecutionPolicyEvaluator.FindConfirmationMatch(
@@ -495,6 +504,84 @@ public sealed class AgentToolCallProcessor : IAgentToolCallProcessor
             : new Dictionary<string, string>(entities, StringComparer.OrdinalIgnoreCase);
         map[key] = value;
         return map;
+    }
+
+    private async Task<AgentToolCallOutcome?> TryPauseForHumanToolAsync(
+        OllamaToolCall toolCall,
+        string appId,
+        string userId,
+        string sessionId,
+        AppRuntimeConfig runtimeConfig,
+        int iteration,
+        List<AgentExecutionStep> steps,
+        List<OllamaMessage> messages,
+        Action<AgenticProgressEvent>? report,
+        CancellationToken cancellationToken)
+    {
+        var name = toolCall.Function.Name;
+        var askUser = string.Equals(name, SessionDiscoveryTools.AskUser, StringComparison.OrdinalIgnoreCase);
+        var wikiWrite = string.Equals(name, SessionDiscoveryTools.WikiWrite, StringComparison.OrdinalIgnoreCase);
+        if (!askUser && !wikiWrite)
+            return null;
+
+        if (wikiWrite)
+        {
+            var grant = await _artifactStore
+                .ReadAsync(appId, userId, sessionId, WikiWriteRules.GrantArtifactId, cancellationToken)
+                .ConfigureAwait(false);
+            if (string.Equals(grant, "1", StringComparison.Ordinal))
+                return null;
+        }
+
+        var question = askUser
+            ? AskUserArguments.ReadQuestion(toolCall.Function.Arguments)
+            : "Save this note to the app wiki?";
+        if (string.IsNullOrWhiteSpace(question))
+            question = askUser ? "The assistant needs more information." : "Save this note to the app wiki?";
+
+        var pending = new AgenticPendingState
+        {
+            PendingId = Guid.NewGuid().ToString("N")[..12],
+            ToolName = name,
+            Arguments = toolCall.Function.Arguments,
+            MatchedKeyword = question,
+            DefaultLanguage = runtimeConfig.DefaultLanguage,
+            Iteration = iteration,
+            Kind = askUser ? AgenticPendingKinds.AskUser : AgenticPendingKinds.WikiWrite,
+            Steps = steps.ToList(),
+            Messages = messages.ToList()
+        };
+
+        await AgenticConfirmation
+            .WritePendingAsync(_sessionStore, appId, userId, sessionId, pending, cancellationToken)
+            .ConfigureAwait(false);
+        await _pendingStore.SaveAsync(appId, userId, sessionId, pending, cancellationToken).ConfigureAwait(false);
+
+        Report(report, new AgenticProgressEvent
+        {
+            Phase = AgenticProgressPhase.AwaitingConfirmation,
+            Iteration = iteration,
+            ToolName = name,
+            Detail = question
+        });
+
+        if (askUser)
+        {
+            return new AgentToolCallOutcome
+            {
+                AwaitingConfirmation = AgentResult.AwaitingUserInput(question, pending.PendingId, steps, iteration)
+            };
+        }
+
+        return new AgentToolCallOutcome
+        {
+            AwaitingConfirmation = AgentResult.AwaitingHumanConfirmation(
+                AgenticConfirmation.BuildPrompt(pending),
+                pending.PendingId,
+                steps,
+                iteration,
+                AgenticPendingKinds.WikiWrite)
+        };
     }
 
     private static bool RequiresMcpConfirmation(OllamaToolCall toolCall, AppRuntimeConfig runtimeConfig)

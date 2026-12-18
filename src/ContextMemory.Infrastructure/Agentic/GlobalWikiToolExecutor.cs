@@ -9,13 +9,19 @@ namespace ContextMemory.Infrastructure.Agentic;
 public sealed class GlobalWikiToolExecutor : IToolExecutor, IToolDescriptor
 {
     private readonly GlobalWikiService _wikiService;
+    private readonly IGlobalWikiStore _wikiStore;
 
-    public GlobalWikiToolExecutor(GlobalWikiService wikiService) => _wikiService = wikiService;
+    public GlobalWikiToolExecutor(GlobalWikiService wikiService, IGlobalWikiStore wikiStore)
+    {
+        _wikiService = wikiService;
+        _wikiStore = wikiStore;
+    }
 
     public IEnumerable<ToolRegistration> Describe() =>
     [
         new(AgenticToolRegistry.WikiSearchToolName, ToolCapabilities.QueryFocused, ToolHandlerKind.AppScoped),
-        new(AgenticToolRegistry.WikiGrepToolName, ToolCapabilities.QueryFocused, ToolHandlerKind.AppScoped)
+        new(AgenticToolRegistry.WikiGrepToolName, ToolCapabilities.QueryFocused, ToolHandlerKind.AppScoped),
+        new(SessionDiscoveryTools.WikiWrite, ToolCapabilities.QueryFocused, ToolHandlerKind.AppScoped)
     ];
 
     public IEnumerable<OllamaTool> BuildSchemas(AppRuntimeConfig runtimeConfig)
@@ -24,6 +30,8 @@ public sealed class GlobalWikiToolExecutor : IToolExecutor, IToolDescriptor
             yield return search;
         if (AgenticToolRegistry.BuildWikiGrepTool(runtimeConfig, lazySchemas: false) is { } grep)
             yield return grep;
+        if (SessionDiscoveryTools.BuildWikiWrite(runtimeConfig) is { } write)
+            yield return write;
     }
 
     public bool CanExecute(string toolName, AppRuntimeConfig runtimeConfig) =>
@@ -45,9 +53,56 @@ public sealed class GlobalWikiToolExecutor : IToolExecutor, IToolDescriptor
             });
         }
 
+        if (string.Equals(toolCall.Function.Name, SessionDiscoveryTools.WikiWrite, StringComparison.OrdinalIgnoreCase))
+            return ExecuteWriteAsync(toolCall, appId, cancellationToken);
+
         return string.Equals(toolCall.Function.Name, AgenticToolRegistry.WikiGrepToolName, StringComparison.Ordinal)
             ? ExecuteGrepAsync(toolCall, appId, runtimeConfig, cancellationToken)
             : ExecuteSearchAsync(toolCall, appId, runtimeConfig, cancellationToken);
+    }
+
+    private async Task<ToolExecutionResult> ExecuteWriteAsync(
+        OllamaToolCall toolCall,
+        string appId,
+        CancellationToken cancellationToken)
+    {
+        GlobalWikiDocument? existing = null;
+        var preview = WikiWriteRules.Decide(toolCall.Function.Arguments, null);
+        if (preview.Ok && preview.DocumentId is not null)
+            existing = await _wikiStore.GetAsync(appId, preview.DocumentId, cancellationToken).ConfigureAwait(false);
+
+        var decision = WikiWriteRules.Decide(toolCall.Function.Arguments, existing);
+        if (!decision.Ok)
+        {
+            return new ToolExecutionResult
+            {
+                Output = decision.Error ?? "wiki_write rejected.",
+                ExitCode = 1
+            };
+        }
+
+        var saved = await _wikiService.UpsertAsync(
+            appId,
+            decision.DocumentId!,
+            new GlobalWikiUpsertRequest
+            {
+                Title = decision.Title,
+                Content = decision.Content!,
+                SourceId = WikiWriteRules.SourceId,
+                Slug = decision.Slug
+            },
+            cancellationToken).ConfigureAwait(false);
+
+        return new ToolExecutionResult
+        {
+            Output = $"Saved {saved.DocumentId} revision {saved.RevisionId}.",
+            ExitCode = 0,
+            Entities = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["documentId"] = saved.DocumentId,
+                ["revisionId"] = saved.RevisionId
+            }
+        };
     }
 
     private async Task<ToolExecutionResult> ExecuteSearchAsync(

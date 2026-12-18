@@ -11,6 +11,7 @@ import { spawn } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { authorize, childEnv } from "./runtime-guard.mjs";
 
 const PORT = Number(process.env.PORT || 8080);
 const DEFAULT_TIMEOUT_MS = Number(process.env.SANDBOX_TIMEOUT_MS || 60_000);
@@ -162,8 +163,7 @@ function runProcess(command, args, opts = {}) {
     const child = spawn(command, args, {
       cwd: opts.cwd || process.cwd(),
       env: {
-        ...process.env,
-        ...extraEnv,
+        ...childEnv(extraEnv),
         HOME: "/tmp",
         TMPDIR: "/tmp",
         PYTHONDONTWRITEBYTECODE: "1",
@@ -296,6 +296,12 @@ const server = http.createServer(async (req, res) => {
         timeoutMs: DEFAULT_TIMEOUT_MS,
         note: "local-dev sandbox (not full gVisor isolation)",
       });
+    }
+
+    if (req.method === "POST" && (url.pathname === "/execute" || url.pathname === "/browser")) {
+      if (!authorize(req, process.env.SANDBOX_RUNTIME_TOKEN)) {
+        return sendJson(res, 401, { error: "Unauthorized" });
+      }
     }
 
     if (req.method === "POST" && url.pathname === "/execute") {

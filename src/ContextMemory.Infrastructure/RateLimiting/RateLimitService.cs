@@ -11,7 +11,29 @@ public sealed class RateLimitService : IRateLimitService, IDisposable
     private readonly ConcurrentDictionary<string, RateLimiter> _userRequestLimiters = new();
     private readonly ConcurrentDictionary<string, TokenBucket> _appTokenBuckets = new();
 
-    public RateLimitAcquireResult TryAcquire(
+    public Task<RateLimitAcquireResult> TryAcquireAsync(
+        string appId,
+        string userId,
+        int estimatedTokens,
+        RateLimitConfig config,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(TryAcquire(appId, userId, estimatedTokens, config));
+    }
+
+    public Task ChargeAdditionalAsync(
+        string appId,
+        int additionalTokens,
+        int additionalRequests = 0,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ChargeAdditional(appId, additionalTokens, additionalRequests);
+        return Task.CompletedTask;
+    }
+
+    private RateLimitAcquireResult TryAcquire(
         string appId,
         string userId,
         int estimatedTokens,
@@ -53,7 +75,7 @@ public sealed class RateLimitService : IRateLimitService, IDisposable
         return RateLimitAcquireResult.Success();
     }
 
-    public void ChargeAdditional(string appId, int additionalTokens, int additionalRequests = 0)
+    private void ChargeAdditional(string appId, int additionalTokens, int additionalRequests = 0)
     {
         if (additionalTokens > 0 && _appTokenBuckets.TryGetValue(appId, out var tokenBucket))
             tokenBucket.ForceConsume(additionalTokens);

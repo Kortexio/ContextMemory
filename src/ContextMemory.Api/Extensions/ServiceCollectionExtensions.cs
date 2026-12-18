@@ -36,7 +36,7 @@ public static class ServiceCollectionExtensions
         else
             services.AddContextMemoryFilePersistence();
 
-        services.AddContextMemoryInfrastructure();
+        services.AddContextMemoryInfrastructure(configuration);
 
         services.AddSingleton<IAppRegistrationService, AppRegistrationService>();
 

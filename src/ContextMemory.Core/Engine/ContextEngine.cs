@@ -163,7 +163,9 @@ public sealed class ContextEngine : IContextEngine
 
             if (agentResult is not null)
             {
-                _agenticUsageCharger.TryCharge(appId, runtimeConfig, agentResult, _chatTurnContext);
+                await _agenticUsageCharger
+                    .TryChargeAsync(appId, runtimeConfig, agentResult, _chatTurnContext)
+                    .ConfigureAwait(false);
 
                 foreach (var chunk in AgenticStreamBuffer.Stream(enriched.Model, agentResult.FinalAnswer))
                     yield return chunk;
@@ -250,7 +252,9 @@ public sealed class ContextEngine : IContextEngine
             .LogAsync(appId, userId, sessionId, lastUser?.Content, agentResult, cancellationToken)
             .ConfigureAwait(false);
 
-        _agenticUsageCharger.TryCharge(appId, runtimeConfig, agentResult, _chatTurnContext);
+        await _agenticUsageCharger
+            .TryChargeAsync(appId, runtimeConfig, agentResult, _chatTurnContext)
+            .ConfigureAwait(false);
 
         return agentResult;
     }

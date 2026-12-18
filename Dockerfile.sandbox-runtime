@@ -44,6 +44,7 @@ RUN apt-get update \
 WORKDIR /app
 COPY sandbox-runtime/package.json ./
 COPY sandbox-runtime/server.mjs ./
+COPY sandbox-runtime/runtime-guard.mjs ./
 COPY sandbox-runtime/docker-entrypoint.sh ./docker-entrypoint.sh
 RUN chmod +x /app/docker-entrypoint.sh \
   && chown -R sandboxuser:sandboxuser /app

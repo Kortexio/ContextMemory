@@ -42,6 +42,12 @@ public record AgenticStreamMetadata
     [JsonPropertyName("pending_confirmation_id")]
     public string? PendingConfirmationId { get; init; }
 
+    [JsonPropertyName("awaiting_input")]
+    public bool? AwaitingInput { get; init; }
+
+    [JsonPropertyName("pending_input_id")]
+    public string? PendingInputId { get; init; }
+
     public static AgenticStreamMetadata FromProgress(AgenticProgressEvent evt, string? defaultLanguage = null) =>
         new()
         {
@@ -60,6 +66,21 @@ public record AgenticStreamMetadata
         var visibleSteps = result.Steps
             .Where(s => !AgenticDuplicateToolCallGuard.IsHarnessPolicyRejection(s))
             .ToList();
+
+        if (result.AwaitingInput)
+        {
+            return new AgenticStreamMetadata
+            {
+                Phase = "AwaitingInput",
+                Iterations = result.Iterations,
+                ToolName = "ask_user",
+                AwaitingInput = true,
+                PendingInputId = result.PendingInputId,
+                Detail = result.FinalAnswer,
+                Label = result.FinalAnswer,
+                Steps = visibleSteps.Select(s => AgenticStepSummary.FromStep(s, defaultLanguage)).ToList()
+            };
+        }
 
         if (result.AwaitingConfirmation)
         {

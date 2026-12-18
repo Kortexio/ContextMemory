@@ -59,13 +59,14 @@ Breaking changes to **Stable** rows require a major bump after GA; during beta w
 |---|---|
 | `X-Context-Memory-Agentic: true` | Agentic loop ran (or is enabled for the stream) |
 | `X-Context-Memory-Agentic-Awaiting-Confirmation: true` | HITL pause — reply with approve / `[CONFIRM:id]` |
+| `X-Context-Memory-Agentic-Awaiting-Input: true` | The assistant asked a question via `ask_user`. The next user message is the answer. `confirm` is answer text, not an approval. |
 | `X-Context-Memory-Agentic-Timed-Out: true` | Loop hit timeout |
 | `X-Context-Memory-Agentic-Progress: true` | Stream path advertises progress support |
 | `X-Context-Memory-Message-Id` | Reserved id for the streamed turn (when set) |
 
-**Body metadata:** OpenAI-compatible payloads may include `context_memory.agentic` (`AgenticStreamMetadata`): `phase`, `iteration` / `iterations`, `tool_name`, `detail`, `label`, `steps`, `awaiting_confirmation`, `pending_confirmation_id`, `timed_out`, `max_iterations_reached`.
+**Body metadata:** OpenAI-compatible payloads may include `context_memory.agentic` (`AgenticStreamMetadata`): `phase`, `iteration` / `iterations`, `tool_name`, `detail`, `label`, `steps`, `awaiting_confirmation`, `pending_confirmation_id`, `awaiting_input`, `pending_input_id`, `timed_out`, `max_iterations_reached`.
 
-On **SSE** streams, tool progress is not emitted as mid-loop content chunks today — the final SSE chunk carries `context_memory.agentic` after the loop finishes. Confirm HITL via the awaiting-confirmation header + message content (see [hitl.md](hitl.md)).
+On **SSE** streams (`POST /v1/chat/completions` and `/v2/chat/completions` with `stream: true`, and legacy `/api/chat`), the loop emits `context_memory.agentic` progress chunks (`phase`, `tool_name`) before the final answer chunk. Confirm a tool via the awaiting-confirmation header. Answer `ask_user` via the awaiting-input header (see [hitl.md](hitl.md)).
 
 Legacy `/api/chat` may mirror the same `context_memory` object; prefer `/v1` for new clients.
 

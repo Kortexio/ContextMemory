@@ -8,11 +8,16 @@ public sealed class AgentConfirmationFlow : IAgentConfirmationFlow
 {
     private readonly IAgenticPendingStore _pendingStore;
     private readonly ISessionStore _sessionStore;
+    private readonly ISessionArtifactStore _artifacts;
 
-    public AgentConfirmationFlow(IAgenticPendingStore pendingStore, ISessionStore sessionStore)
+    public AgentConfirmationFlow(
+        IAgenticPendingStore pendingStore,
+        ISessionStore sessionStore,
+        ISessionArtifactStore artifacts)
     {
         _pendingStore = pendingStore;
         _sessionStore = sessionStore;
+        _artifacts = artifacts;
     }
 
     public async Task<AgentConfirmationFlowResult> TryResolvePendingAsync(
@@ -40,8 +45,33 @@ public sealed class AgentConfirmationFlow : IAgentConfirmationFlow
                     existingPending.Iteration));
         }
 
+        if (string.Equals(existingPending.Kind, AgenticPendingKinds.AskUser, StringComparison.OrdinalIgnoreCase))
+        {
+            if (string.IsNullOrWhiteSpace(lastUserMessage))
+                return AgentConfirmationFlowResult.Resolved(BuildAwaitingInputResult(existingPending, report));
+
+            await _pendingStore.ClearAsync(appId, userId, sessionId, cancellationToken).ConfigureAwait(false);
+            var answered = existingPending.WithArguments(
+                AskUserArguments.WithAnswer(existingPending.Arguments, lastUserMessage));
+            return AgentConfirmationFlowResult.ResumeFrom(
+                answered,
+                existingPending.Messages.ToList(),
+                existingPending.Steps.ToList());
+        }
+
         if (!AgenticConfirmation.IsConfirmation(lastUserMessage, existingPending.PendingId))
             return AgentConfirmationFlowResult.Resolved(BuildAwaitingConfirmationResult(existingPending, report));
+
+        if (string.Equals(existingPending.Kind, AgenticPendingKinds.WikiWrite, StringComparison.OrdinalIgnoreCase))
+        {
+            await _artifacts.WriteAsync(
+                appId,
+                userId,
+                sessionId,
+                WikiWriteRules.GrantArtifactId,
+                "1",
+                cancellationToken).ConfigureAwait(false);
+        }
 
         await AgenticConfirmation
             .WriteConfirmedAsync(_sessionStore, appId, userId, sessionId, existingPending, cancellationToken)
@@ -76,6 +106,25 @@ public sealed class AgentConfirmationFlow : IAgentConfirmationFlow
             existingPending,
             existingPending.Messages.ToList(),
             existingPending.Steps.ToList());
+    }
+
+    private static AgentResult BuildAwaitingInputResult(
+        AgenticPendingState pending,
+        Action<AgenticProgressEvent>? report)
+    {
+        Report(report, new AgenticProgressEvent
+        {
+            Phase = AgenticProgressPhase.AwaitingConfirmation,
+            Iteration = pending.Iteration,
+            ToolName = pending.ToolName,
+            Detail = pending.MatchedKeyword
+        });
+
+        return AgentResult.AwaitingUserInput(
+            pending.MatchedKeyword,
+            pending.PendingId,
+            pending.Steps,
+            pending.Iteration);
     }
 
     private static AgentResult BuildAwaitingConfirmationResult(

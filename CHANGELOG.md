@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.2-beta](https://github.com/Kortexio/ContextMemory/compare/v0.3.1-beta...v0.3.2-beta) (2026-12-18)
+
+### Features
+
+* **agentic:** `wiki_write` saves notes under `memory:` with source `agent:memory`. The first write in a session asks for confirmation. `ask_user` pauses on `X-Context-Memory-Agentic-Awaiting-Input`; the next message is the answer.
+* **admin:** optional OIDC. The master key stays on the Admin server. An allowlist of subjects or groups is required. With OIDC off, the browser master-key flow is unchanged. The `/admin` API still uses the master key.
+* **engines:** `docker-compose.lmstudio.yml` points the gateway at LM Studio on the host (port 1234). SGLang, Llama 3.x, and Mistral rows in the engines table are recipes. `aha-chat.sh` was not run for them in this tag.
+
+### Bug Fixes
+
+* **security:** an app key can no longer change stdio command, args, cwd, env, guardrails, the execution-tool list, allowed hosts, or the browser sandbox endpoint. The master key still can. `mcp-runtime` and `sandbox-runtime` require a bearer token on POST. Child processes no longer inherit the API or sidecar environment. Details stay on the private advisory.
+* **rate limit:** `TryAcquire` and `ChargeAdditional` are async. `ContextMemory:RateLimitStore=Postgres` shares RPM/TPM when persistence is Postgres. Memory remains the default. Any other store, including Redis, fails at startup.
+* **sse:** `/v1/chat/completions` already emitted `context_memory.agentic` progress during the loop. The API docs now say so.
+
 ## [0.3.1-beta](https://github.com/Kortexio/ContextMemory/compare/v0.2.0-beta...v0.3.1-beta) (2026-11-15)
 
 ### Features

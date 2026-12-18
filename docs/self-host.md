@@ -107,10 +107,10 @@ Then open **[http://localhost:5200](http://localhost:5200)** — Settings are pr
 | API | http://localhost:5100 |
 | Admin | http://localhost:5200 |
 | Health | http://localhost:5100/health |
-| mcp-runtime | internal `http://mcp-runtime:8080` (`ContextMemory__McpRuntimeUrl`) |
-| sandbox-runtime | internal self-hosted sandbox for `shell_execute` / `python_execute` / `node_execute` (includes **git** + **Azure CLI** for ops fallback) |
+| mcp-runtime | internal `http://mcp-runtime:8080` (`ContextMemory__McpRuntimeUrl`). Set `MCP_RUNTIME_TOKEN` and `ContextMemory__McpRuntimeToken` to the same value. The sidecar rejects POST requests without that bearer. |
+| sandbox-runtime | internal self-hosted sandbox for `shell_execute` / `python_execute` / `node_execute` (includes **git** + **Azure CLI** for ops fallback). Set `SANDBOX_RUNTIME_TOKEN` and `ContextMemory__SandboxRuntimeToken` to the same value. |
 
-Ops triage (Azure Monitor / GitHub): see [inbound-mcp-guide.md](inbound-mcp-guide.md). Prefer Admin MCP credentials `Env`; Compose `AZURE_*` / `GITHUB_TOKEN` on `sandbox-runtime` is lab-only bootstrap.
+Ops triage (Azure Monitor / GitHub): see [inbound-mcp-guide.md](inbound-mcp-guide.md). Put `AZURE_*` and `GITHUB_TOKEN` in Admin MCP credential `Env`. The sandbox does not inherit the sidecar process environment. Stdio `command` / `args` / `cwd` and guardrails are master-key settings. An app API key cannot change them.
 | Demo app | `X-App-Id: demo-dev` / Bearer `cm_live_dev_key_change_me` |
 | Master key | `cm_master_dev_key_change_me` |
 
@@ -159,7 +159,9 @@ The gateway speaks OpenAI-compatible `/v1/chat/completions` to the engine. Any s
 | **llama.cpp** (`llama-server`) | `docker-compose.llamacpp.yml` | `--jinja` | Without `--jinja`, tool calls come back as plain text and agentic mode degrades. Set `--ctx-size` ≥ 8192 for agentic use. Model name in the request is ignored. |
 | **vLLM** | `docker-compose.vllm.yml` | `--enable-auto-tool-choice --tool-call-parser <family>` | Parser must match the model: `hermes` (Qwen2.5 / Qwen3), `llama3_json` (Llama 3.x), `mistral` (Mistral). `--served-model-name` must equal the app `llmModel`. |
 | **Ollama** | _(host, default fallback)_ | — | Ollama `/v1` ignores `num_ctx`; when you set `llmOptions.numCtx` the gateway switches to native `/api/chat`. |
-| LM Studio, SGLang, TGI, LiteLLM, OpenAI, Azure-compatible | — | tool calling enabled on the server | Point `LLM_ENDPOINT` (host default) or the app `llmEndpoint` at the server. |
+| **LM Studio** | `docker-compose.lmstudio.yml` | local server on, model loaded | Desktop app on the host, default port **1234**. The override sets backend `openai-compatible` and `ContextMemory__LlmEndpoint` to `http://host.docker.internal:1234`. `aha-chat.sh` was not re-run against a live LM Studio in this release. |
+| **SGLang** | — | `--tool-call-parser <family>` | Not the vLLM `--enable-auto-tool-choice` flag. Official docs: `python -m sglang.launch_server --model-path Qwen/Qwen2.5-7B-Instruct --tool-call-parser qwen --host 0.0.0.0 --port 30000`. Parser follows the model: `qwen`, `llama3`, `mistral`, `pythonic` (Llama 3.2+), or `auto`. Point `LLM_ENDPOINT` at `http://host:30000`. No GPU was available here, so `aha-chat.sh` was not run and this row is a recipe, not a recorded pass. |
+| TGI, LiteLLM, OpenAI, Azure-compatible | — | tool calling enabled on the server | Point `LLM_ENDPOINT` (host default) or the app `llmEndpoint` at the server. |
 
 **Choosing a model**
 
@@ -169,6 +171,22 @@ The gateway speaks OpenAI-compatible `/v1/chat/completions` to the engine. Any s
 | Agentic mode (wiki_search, MCP, sandbox) | 7B–9B instruct with native tool calling | 14B+ or a hosted model |
 
 Small models need the hardening preset in [small-model-guide.md](small-model-guide.md). Found an engine/model combination that works (or does not)? Open an **Engine / model compatibility report** issue.
+
+**Llama 3.x and Mistral on llama.cpp**
+
+```bash
+LLAMACPP_HF_MODEL=bartowski/Meta-Llama-3.1-8B-Instruct-GGUF:Q4_K_M \
+  docker compose -f docker-compose.yml -f docker-compose.llamacpp.yml up
+./scripts/aha-chat.sh
+```
+
+```bash
+LLAMACPP_HF_MODEL=bartowski/Mistral-7B-Instruct-v0.3-GGUF:Q4_K_M \
+  docker compose -f docker-compose.yml -f docker-compose.llamacpp.yml up
+./scripts/aha-chat.sh
+```
+
+`--jinja` is already in the llama.cpp override. Agentic `wiki_search` needs a model large enough to emit tool calls (see the size table above). These two runs were not executed in this release, so there is no pass/fail to record.
 
 **Changing the llama.cpp model**
 

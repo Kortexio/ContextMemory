@@ -99,7 +99,7 @@ The gateway injects that `Env` into:
 1. **MCP stdio** processes (already), and  
 2. **Sandbox** `shell_execute` / `python_execute` / `node_execute` (fallback) for integrations named `azure-monitor`, `github`, or `git`.
 
-Compose `AZURE_*` / `GITHUB_TOKEN` on the `sandbox-runtime` service is optional **lab bootstrap** only when Admin credentials are not set yet.
+Put `AZURE_*` and `GITHUB_TOKEN` in Admin MCP credential `Env`. Spawned sandbox and MCP processes do not inherit the sidecar environment, so variables set only on the container are not visible to the child.
 
 ## MCP-first + sandbox fallback
 

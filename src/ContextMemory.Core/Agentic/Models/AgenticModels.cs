@@ -395,6 +395,8 @@ public sealed class AgentResult
     public bool Success { get; init; }
     public bool AwaitingConfirmation { get; init; }
     public string? PendingConfirmationId { get; init; }
+    public bool AwaitingInput { get; init; }
+    public string? PendingInputId { get; init; }
     public string? PendingKind { get; init; }
     public DiscoveryTelemetry? Discovery { get; init; }
     public AgentTrace? Trace { get; init; }
@@ -411,6 +413,8 @@ public sealed class AgentResult
             Success = Success,
             AwaitingConfirmation = AwaitingConfirmation,
             PendingConfirmationId = PendingConfirmationId,
+            AwaitingInput = AwaitingInput,
+            PendingInputId = PendingInputId,
             PendingKind = PendingKind,
             Discovery = discovery,
             Trace = Trace,
@@ -428,6 +432,8 @@ public sealed class AgentResult
             Success = Success,
             AwaitingConfirmation = AwaitingConfirmation,
             PendingConfirmationId = PendingConfirmationId,
+            AwaitingInput = AwaitingInput,
+            PendingInputId = PendingInputId,
             PendingKind = PendingKind,
             Discovery = Discovery,
             Trace = trace,
@@ -469,6 +475,22 @@ public sealed class AgentResult
             FinalAnswer = answer,
             Steps = steps,
             Iterations = iterations,
+            Success = false
+        };
+
+    public static AgentResult AwaitingUserInput(
+        string question,
+        string pendingId,
+        IReadOnlyList<AgentExecutionStep> steps,
+        int iterations) =>
+        new()
+        {
+            FinalAnswer = question,
+            Steps = steps,
+            Iterations = iterations,
+            AwaitingInput = true,
+            PendingInputId = pendingId,
+            PendingKind = AgenticPendingKinds.AskUser,
             Success = false
         };
 

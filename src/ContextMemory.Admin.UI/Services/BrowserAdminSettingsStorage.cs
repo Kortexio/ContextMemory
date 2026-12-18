@@ -24,7 +24,9 @@ public sealed class BrowserAdminSettingsStorage(
         // Fill blanks from host defaults (Docker / first run)
         if (string.IsNullOrWhiteSpace(stored.ApiBaseUrl))
             stored.ApiBaseUrl = DefaultSettings().ApiBaseUrl;
-        if (string.IsNullOrWhiteSpace(stored.MasterKey) && !string.IsNullOrWhiteSpace(options.Value.DefaultMasterKey))
+        if (!options.Value.OidcEnabled
+            && string.IsNullOrWhiteSpace(stored.MasterKey)
+            && !string.IsNullOrWhiteSpace(options.Value.DefaultMasterKey))
             stored.MasterKey = options.Value.DefaultMasterKey;
 
         return stored;
@@ -47,7 +49,7 @@ public sealed class BrowserAdminSettingsStorage(
             ApiBaseUrl = string.IsNullOrWhiteSpace(o.DefaultApiBaseUrl)
                 ? "http://localhost:5100"
                 : o.DefaultApiBaseUrl.TrimEnd('/'),
-            MasterKey = o.DefaultMasterKey ?? string.Empty
+            MasterKey = o.OidcEnabled ? string.Empty : o.DefaultMasterKey ?? string.Empty
         };
     }
 }

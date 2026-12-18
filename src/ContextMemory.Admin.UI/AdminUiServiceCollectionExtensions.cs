@@ -18,6 +18,7 @@ public static class AdminUiServiceCollectionExtensions
                     options.PublicApiBaseUrl = options.DefaultApiBaseUrl;
             });
 
+        services.AddScoped<IAdminOidcPrincipal, DisabledAdminOidcPrincipal>();
         services.AddScoped<IAdminSettingsStorage, BrowserAdminSettingsStorage>();
         services.AddScoped<IChatTestSettingsStorage, BrowserChatTestSettingsStorage>();
         services.AddScoped<AdminSession>();

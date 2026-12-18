@@ -1,0 +1,17 @@
+# Override: point the gateway at LM Studio running on the host.
+# LM Studio is a desktop app; it does not run headless inside Compose.
+# Usage:  docker compose -f docker-compose.yml -f docker-compose.lmstudio.yml up --build
+#
+# In LM Studio, start the local server (Developer tab) and enable the model.
+# Default port is 1234. Set LMSTUDIO_MODEL to the model id LM Studio shows.
+
+services:
+  api:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      ContextMemory__LlmEndpoint: http://host.docker.internal:${LMSTUDIO_PORT:-1234}
+      ContextMemory__DefaultLlmModel: ${LMSTUDIO_MODEL:-local-model}
+      ContextMemory__Apps__demo-dev__LlmBackend: openai-compatible
+      ContextMemory__Apps__demo-dev__LlmEndpoint: http://host.docker.internal:${LMSTUDIO_PORT:-1234}
+      ContextMemory__Apps__demo-dev__LlmModel: ${LMSTUDIO_MODEL:-local-model}

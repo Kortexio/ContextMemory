@@ -50,7 +50,14 @@ public sealed class RateLimitMiddleware
 
         for (var i = 0; i < agenticWeight; i++)
         {
-            var result = _rateLimitService.TryAcquire(appId, userId, i == 0 ? estimatedTokens : 0, config.RateLimits);
+            var result = await _rateLimitService
+                .TryAcquireAsync(
+                    appId,
+                    userId,
+                    i == 0 ? estimatedTokens : 0,
+                    config.RateLimits,
+                    context.RequestAborted)
+                .ConfigureAwait(false);
             if (!result.IsAcquired)
             {
                 context.Response.StatusCode = StatusCodes.Status429TooManyRequests;

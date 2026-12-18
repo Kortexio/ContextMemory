@@ -11,7 +11,7 @@ public sealed class AgenticUsageCharger : IAgenticUsageCharger
     public AgenticUsageCharger(IRateLimitService rateLimitService) =>
         _rateLimitService = rateLimitService;
 
-    public void TryCharge(
+    public async Task TryChargeAsync(
         string appId,
         AppRuntimeConfig runtimeConfig,
         AgentResult agentResult,
@@ -25,7 +25,9 @@ public sealed class AgenticUsageCharger : IAgenticUsageCharger
         var extraToolCalls = Math.Max(0, agentResult.Steps.Count - 1);
 
         if (extraTokens > 0 || extraToolCalls > 0)
-            _rateLimitService.ChargeAdditional(appId, extraTokens, extraToolCalls);
+            await _rateLimitService
+                .ChargeAdditionalAsync(appId, extraTokens, extraToolCalls)
+                .ConfigureAwait(false);
 
         turnContext.AgenticUsageCharged = true;
     }

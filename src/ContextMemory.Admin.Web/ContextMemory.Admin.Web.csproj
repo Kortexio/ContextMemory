@@ -8,6 +8,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="9.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\ContextMemory.Admin.UI\ContextMemory.Admin.UI.csproj" />
   </ItemGroup>
 

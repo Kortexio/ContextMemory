@@ -421,7 +421,10 @@ public sealed class AdminApiClient
 
         var baseUrl = _session.Settings.ApiBaseUrl.TrimEnd('/');
         var request = new HttpRequestMessage(method, $"{baseUrl}{path}");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.Settings.MasterKey);
+        var bearer = _session.EffectiveBearerKey;
+        if (string.IsNullOrWhiteSpace(bearer))
+            throw new InvalidOperationException("Admin API credentials are not configured.");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
         return request;
     }
 

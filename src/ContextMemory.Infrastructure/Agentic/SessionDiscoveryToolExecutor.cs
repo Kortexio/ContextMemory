@@ -40,7 +40,8 @@ public sealed class SessionDiscoveryToolExecutor : ISessionScopedToolExecutor, I
         new(SessionDiscoveryTools.ToolDescribe, ToolCapabilities.Discovery, ToolHandlerKind.SessionScoped),
         new(SessionDiscoveryTools.ToolSearch, ToolCapabilities.Discovery, ToolHandlerKind.SessionScoped),
         new(SessionDiscoveryTools.SessionLogSearch, ToolCapabilities.Discovery, ToolHandlerKind.SessionScoped),
-        new(SessionDiscoveryTools.TodoWrite, ToolCapabilities.Discovery | ToolCapabilities.Mutating, ToolHandlerKind.SessionScoped)
+        new(SessionDiscoveryTools.TodoWrite, ToolCapabilities.Discovery | ToolCapabilities.Mutating, ToolHandlerKind.SessionScoped),
+        new(SessionDiscoveryTools.AskUser, ToolCapabilities.Discovery, ToolHandlerKind.SessionScoped)
     ];
 
     public IEnumerable<OllamaTool> BuildSchemas(AppRuntimeConfig runtimeConfig) =>
@@ -74,6 +75,14 @@ public sealed class SessionDiscoveryToolExecutor : ISessionScopedToolExecutor, I
 
         using var doc = parsed;
         var root = doc.RootElement;
+
+        if (string.Equals(name, SessionDiscoveryTools.AskUser, StringComparison.OrdinalIgnoreCase))
+        {
+            var answer = AskUserArguments.ReadAnswer(toolCall.Function.Arguments);
+            return string.IsNullOrWhiteSpace(answer)
+                ? Fail("ask_user is waiting for the user's next message.")
+                : Ok(answer);
+        }
 
         if (string.Equals(name, SessionDiscoveryTools.ArtifactRead, StringComparison.OrdinalIgnoreCase))
         {

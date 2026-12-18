@@ -9,7 +9,7 @@ namespace ContextMemory.Core.Contracts;
 /// </summary>
 public interface IAgenticUsageCharger
 {
-    void TryCharge(
+    Task TryChargeAsync(
         string appId,
         AppRuntimeConfig runtimeConfig,
         AgentResult agentResult,

@@ -1,8 +1,11 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ContextMemory.Core.Configuration;
 using ContextMemory.Core.Localization;
 using ContextMemory.Core.Models;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace ContextMemory.Infrastructure.Agentic;
 
@@ -14,11 +17,16 @@ public sealed class SelfHostedSandboxClient
     };
 
     private readonly HttpClient _httpClient;
+    private readonly ContextMemoryOptions _options;
     private readonly ILogger<SelfHostedSandboxClient> _logger;
 
-    public SelfHostedSandboxClient(HttpClient httpClient, ILogger<SelfHostedSandboxClient> logger)
+    public SelfHostedSandboxClient(
+        HttpClient httpClient,
+        IOptions<ContextMemoryOptions> options,
+        ILogger<SelfHostedSandboxClient> logger)
     {
         _httpClient = httpClient;
+        _options = options.Value;
         _logger = logger;
     }
 
@@ -46,16 +54,26 @@ public sealed class SelfHostedSandboxClient
         else if (payload is AcaDynamicSessionsClient.CodePayload code)
             bodyPayload["code"] = code.Code;
 
-        if (env is { Count: > 0 })
+        var childEnv = ChildProcessEnvironment.SanitizeRequested(env);
+        if (childEnv.Count > 0)
         {
             // Never log secret values — only key names for diagnostics.
             _logger.LogDebug(
                 "Sandbox {Runtime} injecting {EnvCount} env keys for tenant {AppId}: {Keys}",
                 runtime,
-                env.Count,
+                childEnv.Count,
                 appId,
-                string.Join(',', env.Keys));
-            bodyPayload["env"] = env;
+                string.Join(',', childEnv.Keys));
+            bodyPayload["env"] = childEnv;
+        }
+
+        if (string.IsNullOrWhiteSpace(_options.SandboxRuntimeToken))
+        {
+            return new ToolExecutionResult
+            {
+                Output = "Sandbox runtime token is not configured.",
+                ExitCode = 1
+            };
         }
 
         try
@@ -64,6 +82,7 @@ public sealed class SelfHostedSandboxClient
             {
                 Content = JsonContent.Create(bodyPayload, options: JsonOptions)
             };
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.SandboxRuntimeToken);
 
             var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
             var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);

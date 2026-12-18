@@ -108,9 +108,9 @@ Public contracts live in `src/ContextMemory.Core/Contracts/` with XML documentat
 
 ---
 
-## Rate limits (single-node)
+## Rate limits
 
-RPM/TPM (and agentic weight) are enforced **in-process**. That is enough for one API container. **Do not** run multiple API replicas expecting a shared rate-limit budget — counters are not in Postgres. Multi-instance rate limiting (Postgres/Redis) is tracked in [#25](https://github.com/Kortexio/ContextMemory/issues/25) — not in this beta ship.
+RPM/TPM (and agentic weight) default to an **in-process** store. That is enough for one API container. To share the budget across API replicas, set `ContextMemory__RateLimitStore=Postgres` together with `ContextMemory__PersistenceProvider=Postgres`. The counters live in `rate_limit_windows` on that database. Asking for the Postgres store while persistence is still File fails at startup. Redis is not used.
 
 `GET /metrics` (Prometheus) is the supported ops signal for 0.3.x.
 

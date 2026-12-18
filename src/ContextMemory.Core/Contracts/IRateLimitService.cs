@@ -7,9 +7,18 @@ namespace ContextMemory.Core.Contracts;
 /// </summary>
 public interface IRateLimitService
 {
-    RateLimitAcquireResult TryAcquire(string appId, string userId, int estimatedTokens, RateLimitConfig config);
+    Task<RateLimitAcquireResult> TryAcquireAsync(
+        string appId,
+        string userId,
+        int estimatedTokens,
+        RateLimitConfig config,
+        CancellationToken cancellationToken = default);
 
-    void ChargeAdditional(string appId, int additionalTokens, int additionalRequests = 0);
+    Task ChargeAdditionalAsync(
+        string appId,
+        int additionalTokens,
+        int additionalRequests = 0,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed class RateLimitAcquireResult
